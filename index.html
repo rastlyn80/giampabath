@@ -9,12 +9,60 @@
   html, body { margin: 0; height: 100%; background: #e9e4dc; overflow: hidden; touch-action: none; }
   body { display: flex; align-items: center; justify-content: center; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
   canvas { display: block; box-shadow: 0 10px 40px rgba(60,50,40,.18); border-radius: 14px; cursor: crosshair; }
+  #wrap { position: relative; }
+  #board { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(40,52,40,.55); border-radius: 14px; touch-action: auto; }
+  #board[hidden], #lbBtn[hidden], #bForm[hidden] { display: none; }
+  #card { width: 86%; max-height: 88%; overflow-y: auto; background: #fbf8f2; border: 6px solid #8fb08a; border-radius: 20px; padding: 16px 18px; box-sizing: border-box; color: #4a4038; text-align: center; }
+  #card h2 { margin: 0 0 4px; font-size: 30px; color: #fff; -webkit-text-stroke: 5px #3a2e27; paint-order: stroke fill; }
+  #card p { margin: 6px 0; font-size: 15px; }
+  #bSub { font-weight: bold; font-size: 17px !important; }
+  #bForm { display: flex; gap: 6px; margin: 10px 0 4px; }
+  #bForm input { flex: 1; min-width: 0; font: 16px inherit; font-family: inherit; padding: 10px; border: 2px solid #c9bfae; border-radius: 10px; background: #fff; color: #333; }
+  #bForm input:focus { outline: 3px solid #ffbf3a; border-color: #c9a24a; }
+  #card button { font: bold 16px "Trebuchet MS", sans-serif; padding: 10px 14px; min-height: 44px; border: 0; border-radius: 10px; background: #5a7a55; color: #fff; cursor: pointer; }
+  #card button:focus-visible, #lbBtn:focus-visible { outline: 3px solid #ffbf3a; outline-offset: 2px; }
+  #bAgain { width: 100%; margin-top: 10px; background: #d9534f !important; font-size: 18px !important; }
+  #bList { list-style: none; margin: 10px 0 0; padding: 0; text-align: left; font-size: 15px; }
+  #bList li { display: flex; gap: 8px; padding: 6px 8px; border-radius: 8px; }
+  #bList li:nth-child(odd) { background: #f0ebe1; }
+  #bList li.me { background: #ffe9a8; font-weight: bold; }
+  #bList .r { width: 2em; color: #8a7d6e; }
+  #bList .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #bList .s { font-weight: bold; color: #5a7a55; }
+  #bNote { font-size: 13px !important; color: #8a7d6e; }
+  #lbBtn { position: absolute; left: 50%; bottom: 10%; transform: translateX(-50%); font: bold 16px "Trebuchet MS", sans-serif; padding: 10px 18px; min-height: 44px; border: 0; border-radius: 999px; background: #fbf8f2; color: #5a7a55; box-shadow: 0 3px 10px rgba(0,0,0,.2); cursor: pointer; }
 </style>
 </head>
 <body>
+<div id="wrap">
 <canvas id="c"></canvas>
+<button id="lbBtn" type="button">🏆 Classifica</button>
+<div id="board" hidden>
+  <div id="card" role="dialog" aria-labelledby="bTitle">
+    <h2 id="bTitle">Classifica</h2>
+    <p id="bSub"></p>
+    <form id="bForm">
+      <input id="bName" maxlength="16" placeholder="Il tuo nome" autocomplete="nickname" aria-label="Il tuo nome">
+      <button type="submit">Salva</button>
+    </form>
+    <p id="bMsg"></p>
+    <ol id="bList"></ol>
+    <p id="bNote"></p>
+    <button id="bAgain" type="button">Rigioca</button>
+  </div>
+</div>
+</div>
 <script>
 (() => {
+// ---------- online leaderboard config ----------
+// To share scores between friends, create a free Supabase project, run supabase.sql
+// in its SQL editor, then paste the Project URL and the publishable (anon) key here.
+// Leave them empty and the leaderboard is kept on this device only.
+const LEADERBOARD = {
+  url: '',   // e.g. 'https://abcdefgh.supabase.co'
+  key: '',   // publishable / anon key (safe to be public)
+};
+
 const W = 400, H = 700;
 const cv = document.getElementById('c');
 const ctx = cv.getContext('2d');
@@ -590,7 +638,7 @@ cv.addEventListener('pointerdown', e => {
   // mute button
   if (x > W - 52 && y > H - 52) { muted = !muted; return; }
   if (state === 'title') { state = 'play'; reset(); sfx.pop(); return; }
-  if (state === 'over') { if (overT > .8) { state = 'play'; reset(); sfx.pop(); } return; }
+  if (state === 'over') return;
   if (dog && !dog.tapped && dog.rise > .4 && Math.hypot(x - dog.x, y - dog.y) < 42) { bark(); return; }
   throwAt(x, y);
 });
@@ -611,7 +659,10 @@ function update(dt) {
   for (const p of particles) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt; }
   particles = particles.filter(p => p.t < p.life);
 
-  if (state !== 'play') { if (state === 'over') overT += dt; return; }
+  if (state !== 'play') {
+    if (state === 'over') { overT += dt; if (overT > .8 && !boardShown) { boardShown = true; openBoard('over'); } }
+    return;
+  }
   elapsed += dt;
 
   // spawn paparazzi
@@ -822,12 +873,8 @@ function render() {
     'Tocca lo Shih-Tzu: BAU! caccia tutti',
     'e ti restituisce un cuore ♥',
   ], 'Tocca per iniziare', t);
-  if (state === 'over') overlay('Mamma mia!', [
-    'Giacomo ha pubblicato le foto...',
-    '',
-    'Punteggio: ' + score,
-    'Record: ' + best,
-  ], overT > .8 ? 'Tocca per rigiocare' : '', t);
+  if (state === 'over') { ctx.fillStyle = 'rgba(40,52,40,.35)'; ctx.fillRect(0, 0, W, H); }
+  lbBtn.hidden = state !== 'title' || !board.hidden;
 }
 
 function overlay(title, lines, cta, t) {
@@ -838,6 +885,95 @@ function overlay(title, lines, cta, t) {
   lines.forEach((l, i) => text(ctx, l, W / 2, 248 + i * 23, 15, '#4a4038', 'center', false));
   if (cta) text(ctx, cta, W / 2, 490 + Math.sin(t * 4) * 3, 22, '#ffe27a');
 }
+
+// ---------- leaderboard ----------
+const $ = id => document.getElementById(id);
+const board = $('board'), lbBtn = $('lbBtn');
+const online = !!(LEADERBOARD.url && LEADERBOARD.key);
+let boardShown = false, submitted = false, myEntry = null;
+
+function localScores() {
+  try { return JSON.parse(localStorage.getItem('giampa_scores') || '[]'); } catch (e) { return []; }
+}
+async function fetchScores() {
+  if (!online) return localScores().sort((a, b) => b.score - a.score).slice(0, 10);
+  const r = await fetch(LEADERBOARD.url.replace(/\/$/, '') + '/rest/v1/scores?select=name,score&order=score.desc,created_at.asc&limit=10',
+    { headers: { apikey: LEADERBOARD.key } });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+async function saveScore(name, sc) {
+  if (!online) {
+    const all = localScores(); all.push({ name, score: sc });
+    all.sort((a, b) => b.score - a.score);
+    try { localStorage.setItem('giampa_scores', JSON.stringify(all.slice(0, 50))); } catch (e) {}
+    return;
+  }
+  const r = await fetch(LEADERBOARD.url.replace(/\/$/, '') + '/rest/v1/scores', {
+    method: 'POST',
+    headers: { apikey: LEADERBOARD.key, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({ name, score: sc }),
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+}
+async function renderList() {
+  const list = $('bList');
+  $('bNote').textContent = online ? 'Classifica online, condivisa con tutti.' : 'Classifica salvata solo su questo dispositivo.';
+  list.textContent = '';
+  const loading = document.createElement('li'); loading.textContent = 'Caricamento…'; list.append(loading);
+  let rows;
+  try { rows = await fetchScores(); }
+  catch (e) { loading.textContent = 'Classifica non raggiungibile, riprova più tardi.'; return; }
+  list.textContent = '';
+  if (!rows.length) { const li = document.createElement('li'); li.textContent = 'Ancora nessun punteggio. Sii il primo!'; list.append(li); return; }
+  let marked = false;
+  rows.forEach((row, i) => {
+    const li = document.createElement('li');
+    if (!marked && myEntry && row.name === myEntry.name && row.score === myEntry.score) { li.className = 'me'; marked = true; }
+    for (const [cls, txt] of [['r', (i + 1) + '.'], ['n', String(row.name)], ['s', String(row.score)]]) {
+      const sp = document.createElement('span'); sp.className = cls; sp.textContent = txt; li.append(sp);
+    }
+    list.append(li);
+  });
+}
+function openBoard(mode) {
+  board.hidden = false;
+  $('bMsg').textContent = '';
+  if (mode === 'over') {
+    $('bTitle').textContent = 'Mamma mia!';
+    $('bSub').textContent = 'Punteggio: ' + score + '  ·  Record: ' + best;
+    $('bForm').hidden = submitted || score <= 0;
+    $('bAgain').textContent = 'Rigioca';
+    try { $('bName').value = localStorage.getItem('giampa_name') || ''; } catch (e) {}
+  } else {
+    $('bTitle').textContent = 'Classifica';
+    $('bSub').textContent = 'Il tuo record: ' + best;
+    $('bForm').hidden = true;
+    $('bAgain').textContent = 'Chiudi';
+  }
+  board.dataset.mode = mode;
+  renderList();
+}
+$('bForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('bName').value.trim().replace(/\s+/g, ' ').slice(0, 16);
+  if (!name) { $('bMsg').textContent = 'Scrivi il tuo nome!'; $('bName').focus(); return; }
+  try { localStorage.setItem('giampa_name', name); } catch (e) {}
+  const btn = $('bForm').querySelector('button'); btn.disabled = true;
+  $('bMsg').textContent = 'Salvataggio…';
+  try {
+    await saveScore(name, score);
+    submitted = true; myEntry = { name, score };
+    $('bForm').hidden = true; $('bMsg').textContent = 'Salvato!';
+    renderList();
+  } catch (err) { $('bMsg').textContent = 'Non sono riuscito a salvare, riprova.'; }
+  btn.disabled = false;
+});
+$('bAgain').addEventListener('click', () => {
+  board.hidden = true;
+  if (board.dataset.mode === 'over') { state = 'play'; reset(); boardShown = false; submitted = false; myEntry = null; sfx.pop(); }
+});
+lbBtn.addEventListener('click', () => { audio(); openBoard('view'); });
 
 // ---------- loop ----------
 let last = performance.now();
