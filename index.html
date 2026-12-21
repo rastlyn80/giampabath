@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="it">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Giampa's Bath</title>
-<meta name="claude:search" content="A casual tap game set in a green-tiled felt-style bathroom. A bearded man relaxes in a clawfoot tub while paparazzi sneak in with cameras; the player taps them to throw soap, rubber ducks and sponges before they snap a photo. A Shih-Tzu occasionally pops out of the bath and can be tapped to bark everyone away and restore a heart. Similar to whack-a-mole.">
+<title>Il bagno di Giampa</title>
+<meta name="claude:search" content="Un gioco casual in italiano ambientato in un bagno di feltro con piastrelle verdi. Un uomo barbuto si rilassa nella vasca mentre Giacomo, il paparazzo, entra con la macchina fotografica; tocca Giacomo per lanciargli saponette, paperelle e spugne prima che scatti. Ogni tanto uno Shih-Tzu spunta dalla vasca e abbaia per cacciare tutti. Simile ad acchiappa la talpa.">
 <style>
   html, body { margin: 0; height: 100%; background: #e9e4dc; overflow: hidden; touch-action: none; }
   body { display: flex; align-items: center; justify-content: center; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
@@ -369,7 +369,7 @@ const SPOTS = [
 const COATS = ['#3b3f4a', '#6b4a3a', '#2f4a63', '#5a3e5f', '#4b5a3a', '#7a2f2f'];
 const HATS = ['fedora', 'cap', 'none', 'beanie'];
 const SKINS = ['#f1c7a3', '#d9a27b', '#b7825c', '#8a5a3c', '#f6d5bb'];
-const LINES = ['Scusi!', 'Ouch!', 'Mamma mia!', 'Noo!', 'Ahia!', 'My lens!'];
+const LINES = ['Scusi!', 'Ahia!', 'Mamma mia!', 'Nooo!', 'Il mio obiettivo!', 'Me ne vado!', 'Che sapone!'];
 
 function drawPap(c, p) {
   const x = p.x, y = p.y;
@@ -379,6 +379,9 @@ function drawPap(c, p) {
   c.fillStyle = p.coat;
   rr(c, x - 30, y + 22, 60, 70, 22); c.fill();
   c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(x - 2, y + 30, 4, 60);
+  c.fillStyle = '#fbf8f2'; rr(c, x - 25, y + 38, 50, 15, 4); c.fill();
+  c.font = 'bold 10px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#c0392b'; c.fillText('GIACOMO', x, y + 46);
   // head
   circle(c, x, y, 22, p.skin);
   // hat
@@ -463,7 +466,7 @@ function hitPap(p) {
 function bark() {
   sfx.woof();
   dog.barking = 1.0; dog.tapped = true;
-  addFloater(dog.x, dog.y - 60, 'WOOF!', '#ff6b7a', 34);
+  addFloater(dog.x, dog.y - 60, 'BAU BAU!', '#ff6b7a', 34);
   let n = 0;
   for (const p of paps) if (p.state === 'enter' || p.state === 'aim') { hitPap(p); n++; }
   score += 25;
@@ -574,8 +577,8 @@ function snap(p) {
   lives--; combo = 0;
   flashT = .35; shake = .35;
   giampaMood = 'shock'; moodT = 1.1;
-  addFloater(p.x, p.y - 45, 'CLICK!', '#ff4d4d', 26);
-  addFloater(G.x, G.y - 70, 'Privacy!!', '#fff', 22);
+  addFloater(p.x, p.y - 45, 'CLIC!', '#ff4d4d', 26);
+  addFloater(G.x, G.y - 70, 'La mia privacy!', '#fff', 22);
   sfx.snap();
   if (lives <= 0) {
     state = 'over'; overT = 0;
@@ -636,7 +639,7 @@ function render() {
       const pulse = 1 + Math.sin(t * 10) * .08;
       ctx.beginPath(); ctx.arc(dog.x, dog.y, 44 * pulse, 0, Math.PI * 2);
       ctx.strokeStyle = 'rgba(255,107,122,.8)'; ctx.lineWidth = 3; ctx.setLineDash([6, 6]); ctx.stroke(); ctx.setLineDash([]);
-      text(ctx, 'TAP!', dog.x, dog.y - 58, 16, '#ff6b7a');
+      text(ctx, 'TOCCA!', dog.x, dog.y - 58, 16, '#ff6b7a');
     }
   }
   water(ctx, t);
@@ -671,23 +674,23 @@ function render() {
   ctx.fillStyle = 'rgba(255,255,255,.7)'; rr(ctx, W - 46, H - 46, 36, 36, 10); ctx.fill();
   text(ctx, muted ? '🔇' : '🔊', W - 28, H - 27, 18, '#333', 'center', false);
 
-  if (state === 'title') overlay('Giampa\'s Bath', [
-    'Paparazzi want photos of Giampa',
-    'relaxing in his bath!',
+  if (state === 'title') overlay('Il bagno di Giampa', [
+    'Giacomo il paparazzo vuole fotografare',
+    'Giampa mentre si rilassa nella vasca!',
     '',
-    'Tap them to throw soap 🧼 & ducks 🦆',
-    'before their camera finishes focusing.',
+    'Tocca Giacomo per tirargli saponette',
+    'e paperelle prima che metta a fuoco.',
     '',
-    'When the Shih-Tzu pops out of the tub,',
-    'tap it: WOOF! scares everyone away',
-    'and gives back a heart ♥',
-  ], 'Tap to start', t);
+    'Quando lo Shih-Tzu spunta dalla vasca,',
+    'toccalo: BAU! fa scappare tutti',
+    'e ti restituisce un cuore ♥',
+  ], 'Tocca per iniziare', t);
   if (state === 'over') overlay('Mamma mia!', [
-    'The photos leaked...',
+    'Giacomo ha pubblicato le foto...',
     '',
-    'Score: ' + score,
-    'Best: ' + best,
-  ], overT > .8 ? 'Tap to play again' : '', t);
+    'Punteggio: ' + score,
+    'Record: ' + best,
+  ], overT > .8 ? 'Tocca per rigiocare' : '', t);
 }
 
 function overlay(title, lines, cta, t) {
