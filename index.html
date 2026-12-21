@@ -889,7 +889,7 @@ function overlay(title, lines, cta, t) {
 // ---------- leaderboard ----------
 const $ = id => document.getElementById(id);
 const board = $('board'), lbBtn = $('lbBtn');
-const online = !!(LEADERBOARD.url && LEADERBOARD.key);
+let online = !!(LEADERBOARD.url && LEADERBOARD.key), onlineFailed = false;
 let boardShown = false, submitted = false, myEntry = null;
 
 function localScores() {
@@ -897,6 +897,10 @@ function localScores() {
 }
 async function fetchScores() {
   if (!online) return localScores().sort((a, b) => b.score - a.score).slice(0, 10);
+  try { return await fetchOnline(); }
+  catch (e) { online = false; onlineFailed = true; return fetchScores(); }   // e.g. hosts that block outside requests
+}
+async function fetchOnline() {
   const r = await fetch(LEADERBOARD.url.replace(/\/$/, '') + '/rest/v1/scores?select=name,score&order=score.desc,created_at.asc&limit=10',
     { headers: { apikey: LEADERBOARD.key } });
   if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -918,12 +922,14 @@ async function saveScore(name, sc) {
 }
 async function renderList() {
   const list = $('bList');
-  $('bNote').textContent = online ? 'Classifica online, condivisa con tutti.' : 'Classifica salvata solo su questo dispositivo.';
   list.textContent = '';
   const loading = document.createElement('li'); loading.textContent = 'Caricamento…'; list.append(loading);
   let rows;
   try { rows = await fetchScores(); }
   catch (e) { loading.textContent = 'Classifica non raggiungibile, riprova più tardi.'; return; }
+  $('bNote').textContent = online ? 'Classifica online, condivisa con tutti.'
+    : onlineFailed ? 'Classifica online non raggiungibile da qui: punteggi salvati solo su questo dispositivo.'
+    : 'Classifica salvata solo su questo dispositivo.';
   list.textContent = '';
   if (!rows.length) { const li = document.createElement('li'); li.textContent = 'Ancora nessun punteggio. Sii il primo!'; list.append(li); return; }
   let marked = false;
